@@ -1,0 +1,178 @@
+import { useState } from 'react';
+import { Layers } from 'lucide-react';
+import type { CatalogProduct } from '../types/stone.ts';
+
+interface MaterialVisualProps {
+  product: CatalogProduct;
+  className?: string;
+}
+
+export function MaterialVisual({ product, className = '' }: MaterialVisualProps) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (product.imageUrl && !imgFailed) {
+    return (
+      <div className={`relative w-full h-full overflow-hidden bg-[#1D1E24] ${className}`}>
+        <img
+          src={product.imageUrl}
+          alt={product.name}
+          referrerPolicy="no-referrer"
+          onError={() => setImgFailed(true)}
+          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+        />
+      </div>
+    );
+  }
+
+  if (product.swatchType === 'crema-verde') {
+    return (
+      <div className={`relative w-full h-full overflow-hidden bg-[#1B1D22] ${className}`}>
+        <svg viewBox="0 0 400 300" className="w-full h-full" aria-hidden="true">
+          <rect width="400" height="300" fill="#EAE4D7" />
+          <path d="M0 90 Q120 75 230 110 T400 85" stroke="#D2C5AE" strokeWidth="2.5" fill="none" />
+          <path d="M0 165 Q150 185 270 150 T400 175" stroke="#C8B99E" strokeWidth="1.5" fill="none" />
+          <path d="M40 240 Q180 220 310 250 T400 230" stroke="#D5C8B2" strokeWidth="2" fill="none" />
+          <rect x="28" y="28" width="344" height="244" fill="none" stroke="#1E3A2F" strokeWidth="18" />
+          <rect x="37" y="37" width="326" height="226" fill="none" stroke="#C9A45C" strokeWidth="1.4" opacity="0.8" />
+          <line x1="200" y1="37" x2="200" y2="263" stroke="#C8B99E" strokeWidth="1" opacity="0.7" />
+          <line x1="37" y1="150" x2="363" y2="150" stroke="#C8B99E" strokeWidth="1" opacity="0.7" />
+          <text
+            x="52"
+            y="246"
+            fill="#1E3A2F"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize="11"
+            letterSpacing="0.08em"
+          >
+            600×600 · UDAIPUR INLAY
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (product.swatchType === 'terrazzo-grit') {
+    return (
+      <div className={`relative w-full h-full overflow-hidden bg-[#1B1C20] ${className}`}>
+        <svg viewBox="0 0 400 300" className="w-full h-full" aria-hidden="true">
+          <rect width="400" height="300" fill="#1C1E22" />
+          <g fill="#F2F0EB" stroke="#8C8980" strokeWidth="0.9">
+            <polygon points="75,68 83,64 89,73 80,79" />
+            <polygon points="118,88 127,84 131,94 121,98" />
+            <polygon points="164,62 172,58 179,66 170,73" />
+            <polygon points="212,92 221,87 227,96 218,101" />
+            <polygon points="260,65 268,61 273,70 264,74" />
+            <polygon points="312,84 321,79 327,89 317,93" />
+            <polygon points="94,132 103,128 109,138 99,143" />
+            <polygon points="145,148 153,144 159,153 149,158" />
+            <polygon points="196,126 205,122 211,131 201,137" />
+            <polygon points="248,144 257,139 263,149 253,154" />
+            <polygon points="298,128 307,123 313,133 303,138" />
+            <polygon points="82,188 91,184 96,193 87,199" />
+            <polygon points="134,198 143,193 149,203 139,209" />
+            <polygon points="188,184 196,180 202,190 193,195" />
+            <polygon points="242,196 250,191 257,201 247,207" />
+            <polygon points="295,186 304,181 310,191 300,196" />
+          </g>
+          <g fill="#D4AF67" opacity="0.65">
+            <circle cx="105" cy="105" r="2.2" />
+            <circle cx="155" cy="112" r="2" />
+            <circle cx="228" cy="122" r="2.2" />
+            <circle cx="278" cy="108" r="2" />
+            <circle cx="122" cy="168" r="2.2" />
+            <circle cx="174" cy="162" r="2" />
+            <circle cx="226" cy="170" r="2.2" />
+            <circle cx="275" cy="166" r="2" />
+          </g>
+          <line x1="40" y1="242" x2="360" y2="242" stroke="#D4AF67" strokeWidth="1" opacity="0.4" />
+          <text
+            x="40"
+            y="264"
+            fill="#D4AF67"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize="11"
+          >
+            SIEVE FRACTION · 1–4 mm KILN-DRIED
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (product.swatchType === 'landscape-pebble') {
+    return (
+      <div className={`relative w-full h-full overflow-hidden bg-[#1B1C20] ${className}`}>
+        <svg viewBox="0 0 400 300" className="w-full h-full" aria-hidden="true">
+          <rect width="400" height="300" fill="#181A1E" />
+          <g fill="#EFECE6" stroke="#78756E" strokeWidth="1.2">
+            <polygon points="56,74 78,60 98,76 92,98 64,95" />
+            <polygon points="118,58 144,52 162,74 146,96 116,86" />
+            <polygon points="182,66 210,56 226,80 206,102 178,92" />
+            <polygon points="244,62 272,58 288,82 266,100 242,88" />
+            <polygon points="304,68 332,60 348,84 328,104 302,94" />
+            <polygon points="72,126 100,114 118,140 98,162 68,150" />
+            <polygon points="138,118 168,112 184,138 164,162 134,148" />
+            <polygon points="204,122 234,114 252,140 230,164 200,152" />
+            <polygon points="270,118 300,114 316,142 292,164 266,150" />
+            <polygon points="94,178 124,168 142,194 118,216 90,204" />
+            <polygon points="164,176 196,170 212,196 188,218 160,204" />
+            <polygon points="234,176 266,168 282,196 258,218 230,202" />
+          </g>
+          <line x1="40" y1="242" x2="360" y2="242" stroke="#D4AF67" strokeWidth="1" opacity="0.4" />
+          <text
+            x="40"
+            y="264"
+            fill="#D4AF67"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize="11"
+          >
+            SIEVE FRACTION · 12–20 mm LANDSCAPE
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  if (product.swatchType === 'gabion-stone') {
+    return (
+      <div className={`relative w-full h-full overflow-hidden bg-[#15161A] ${className}`}>
+        <svg viewBox="0 0 400 300" className="w-full h-full" aria-hidden="true">
+          <rect width="400" height="300" fill="#141519" />
+          <g fill="#EAE8E2" stroke="#6E727A" strokeWidth="1.4">
+            <polygon points="48,54 96,42 124,78 102,118 52,106" />
+            <polygon points="134,46 190,40 214,82 184,120 132,102" />
+            <polygon points="222,48 278,44 300,88 268,122 220,104" />
+            <polygon points="306,52 356,48 366,94 334,122 300,104" />
+            <polygon points="62,130 116,118 144,164 114,204 60,188" />
+            <polygon points="154,128 214,120 238,166 206,206 150,192" />
+            <polygon points="248,126 308,122 332,170 296,206 244,190" />
+          </g>
+          <g stroke="#D4AF67" strokeWidth="1.2" opacity="0.55">
+            <line x1="32" y1="32" x2="368" y2="32" />
+            <line x1="32" y1="216" x2="368" y2="216" />
+            <line x1="32" y1="32" x2="32" y2="216" />
+            <line x1="368" y1="32" x2="368" y2="216" />
+          </g>
+          <text
+            x="32"
+            y="258"
+            fill="#D4AF67"
+            fontFamily="JetBrains Mono, monospace"
+            fontSize="11"
+          >
+            SIEVE FRACTION · 20–40 mm GABION GRADE
+          </text>
+        </svg>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`flex flex-col items-center justify-center gap-2 w-full h-full bg-[#1D1E24] text-[#A3A098] p-6 ${className}`}
+    >
+      <Layers className="w-7 h-7 stroke-[1.5] text-[#D4AF67]" />
+      <span className="text-xs font-medium text-center">{product.name}</span>
+    </div>
+  );
+}

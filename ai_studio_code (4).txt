@@ -1,0 +1,108 @@
+import { ArrowRight } from 'lucide-react';
+
+interface HeroSectionProps {
+  onBrowseMaterials: (category: 'all' | 'flooring' | 'crushed') => void;
+}
+
+export function HeroSection({ onBrowseMaterials }: HeroSectionProps) {
+  return (
+    <section id="top" className="border-b border-[#2B2D33] bg-[#0E0F12]">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-9 sm:py-12 lg:py-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
+          <div className="lg:col-span-5 flex flex-col justify-between gap-6 lg:gap-8">
+            <div className="space-y-4 sm:space-y-6">
+              <p className="text-xs font-medium tracking-[0.02em] text-[#D4AF67]">
+                Kartik Marbles · Kishangarh, Rajasthan
+              </p>
+
+              <h1 className="font-display text-[clamp(2rem,5.5vw,3.75rem)] leading-[1.06] font-semibold tracking-tight text-[#F4F2ED] text-balance">
+                Elegance in every stone, from quarry slab to mirror polish.
+              </h1>
+
+              <p className="text-sm sm:text-base leading-relaxed tracking-[0.01em] text-[#A3A098] max-w-[54ch]">
+                Discover calibrated luxury marble flooring, 7-stage planetary diamond polishing,
+                and washed crushed marble stone aggregates — direct from our Kishangarh yard with
+                online ordering and nationwide dispatch.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4 sm:gap-5 pt-1 sm:pt-2">
+              <button
+                type="button"
+                onClick={() => onBrowseMaterials('all')}
+                className="inline-flex items-center justify-center gap-2.5 px-5 sm:px-6 min-h-[44px] py-3 text-sm font-semibold text-[#0E0F12] bg-[#C9A45C] hover:bg-[#E2C27B] rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF67]"
+              >
+                <span>Explore Collection</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+
+              <a
+                href="#polishing"
+                className="inline-flex items-center min-h-[44px] text-sm font-semibold text-[#F4F2ED] hover:text-[#D4AF67] transition-colors whitespace-nowrap shrink-0 underline underline-offset-4 decoration-[#2B2D33] hover:decoration-[#D4AF67]"
+              >
+                Estimate Floor Polishing
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7">
+            <div className="relative w-full h-full min-h-[240px] sm:min-h-[320px] lg:min-h-[420px] rounded-lg overflow-hidden border border-[#2B2D33] bg-[#17181C]">
+              <img
+                src="/src/assets/images/hero_marble_foyer_1795884133670.jpg"
+                alt="Luxury marble flooring installation by Harsh Marble and Minerals"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 bg-gradient-to-t from-black/85 via-black/45 to-transparent text-[#F4F2ED] flex flex-wrap items-end justify-between gap-2 sm:gap-4">
+                <div>
+                  <p className="text-xs text-[#D4AF67]">Kishangarh Showroom Lot</p>
+                  <p className="font-display text-lg sm:text-xl font-semibold">
+                    Calacatta &amp; Statuario · 20mm Bookmatched Slab
+                  </p>
+                </div>
+                <span className="font-mono text-xs text-[#F4F2ED]/90 tabular-nums">
+                  85–95 GU Mirror Finish
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-8 sm:mt-10 pt-6 sm:pt-8 border-t border-[#2B2D33] grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+          <div>
+            <p className="font-mono text-lg font-medium text-[#D4AF67] tabular-nums">
+              15–20 mm
+            </p>
+            <p className="text-xs tracking-[0.01em] text-[#A3A098] mt-1">
+              Calibrated luxury marble slabs &amp; parquet
+            </p>
+          </div>
+          <div>
+            <p className="font-mono text-lg font-medium text-[#D4AF67] tabular-nums">
+              1–40 mm
+            </p>
+            <p className="text-xs tracking-[0.01em] text-[#A3A098] mt-1">
+              4 washed crushed marble sieve grades
+            </p>
+          </div>
+          <div>
+            <p className="font-mono text-lg font-medium text-[#D4AF67] tabular-nums">
+              7-Stage
+            </p>
+            <p className="text-xs tracking-[0.01em] text-[#A3A098] mt-1">
+              Wet planetary diamond honing &amp; seal
+            </p>
+          </div>
+          <div>
+            <p className="font-mono text-lg font-medium text-[#D4AF67] tabular-nums">
+              48-Hour
+            </p>
+            <p className="text-xs tracking-[0.01em] text-[#A3A098] mt-1">
+              Kishangarh yard pallet &amp; bulk dispatch
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

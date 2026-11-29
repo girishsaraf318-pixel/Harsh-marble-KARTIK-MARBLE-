@@ -1,0 +1,511 @@
+import { useEffect, useRef, useState } from 'react';
+import { RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { formatINR } from '../data/catalogData.ts';
+import type { CatalogProduct } from '../types/stone.ts';
+
+interface ProjectVisualizerSectionProps {
+  flooringProducts: CatalogProduct[];
+  onConfigureProduct: (product: CatalogProduct) => void;
+}
+
+type PatternId = 'bookmatch' | 'running-bond' | 'herringbone' | 'grid-inlay';
+type FinishLuster = 'honed' | 'satin' | 'mirror';
+type GroutTone = 'ivory' | 'warm-grey' | 'obsidian';
+
+interface MarblePalette {
+  base: string;
+  secondary: string;
+  veinPrimary: string;
+  veinAccent: string;
+  borderAccent?: string;
+}
+
+const MARBLE_PALETTES: Record<string, MarblePalette> = {
+  'calacatta-gold-slab': {
+    base: '#F5F3EE',
+    secondary: '#EAE6DD',
+    veinPrimary: 'rgba(116, 118, 124, 0.52)',
+    veinAccent: 'rgba(196, 154, 78, 0.58)',
+  },
+  'nero-marquina-slab': {
+    base: '#16181C',
+    secondary: '#1F2228',
+    veinPrimary: 'rgba(240, 238, 232, 0.72)',
+    veinAccent: 'rgba(212, 175, 103, 0.35)',
+  },
+  'bianco-carrara-herringbone': {
+    base: '#EFF0EC',
+    secondary: '#E3E5E0',
+    veinPrimary: 'rgba(130, 134, 142, 0.45)',
+    veinAccent: 'rgba(164, 168, 176, 0.32)',
+  },
+  'crema-verde-inlay-set': {
+    base: '#EAE1CE',
+    secondary: '#DFD4BC',
+    veinPrimary: 'rgba(182, 163, 132, 0.48)',
+    veinAccent: 'rgba(34, 64, 50, 0.45)',
+    borderAccent: '#1E3A2F',
+  },
+};
+
+const GROUT_COLORS: Record<GroutTone, string> = {
+  ivory: '#DDD8CC',
+  'warm-grey': '#7F8187',
+  obsidian: '#181A1F',
+};
+
+function createRng(seed: number) {
+  let state = seed >>> 0;
+  return () => {
+    state += 0x6d2b79f5;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function drawVeinsInClip(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  palette: MarblePalette,
+  seed: number,
+  mirrorX = false,
+  mirrorY = false
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+
+  const grad = ctx.createLinearGradient(x, y, x + w, y + h);
+  grad.addColorStop(0, palette.base);
+  grad.addColorStop(0.55, palette.secondary);
+  grad.addColorStop(1, palette.base);
+  ctx.fillStyle = grad;
+  ctx.fillRect(x, y, w, h);
+
+  ctx.translate(mirrorX ? x + w : x, mirrorY ? y + h : y);
+  ctx.scale(mirrorX ? -1 : 1, mirrorY ? -1 : 1);
+
+  const rand = createRng(seed);
+
+  for (let i = 0; i < 4; i++) {
+    const cx = rand() * w;
+    const cy = rand() * h;
+    const r = Math.max(w, h) * (0.28 + rand() * 0.25);
+    const cloud = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    cloud.addColorStop(0, palette.secondary);
+    cloud.addColorStop(1, 'transparent');
+    ctx.fillStyle = cloud;
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(0, 0, w, h);
+  }
+  ctx.globalAlpha = 1;
+
+  const veinCount = 5;
+  for (let v = 0; v < veinCount; v++) {
+    const isAccent = v % 2 === 1;
+    ctx.beginPath();
+    let vx = rand() * w * 0.3;
+    let vy = (v / veinCount) * h + (rand() - 0.5) * 20;
+    ctx.moveTo(vx, vy);
+
+    const segments = 7;
+    for (let s = 1; s <= segments; s++) {
+      vx = (s / segments) * w * 1.1;
+      vy += (rand() - 0.45) * (h * 0.28);
+      const cpX = vx - w / segments / 2;
+      const cpY = vy + (rand() - 0.5) * 22;
+      ctx.quadraticCurveTo(cpX, cpY, vx, vy);
+    }
+
+    ctx.strokeStyle = isAccent ? palette.veinAccent : palette.veinPrimary;
+    ctx.lineWidth = isAccent ? 1.1 + rand() * 1.4 : 1.6 + rand() * 2.2;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    if (rand() > 0.4) {
+      ctx.beginPath();
+      const bx = w * (0.25 + rand() * 0.4);
+      const by = h * (0.2 + rand() * 0.6);
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + w * 0.22, by + (rand() - 0.5) * h * 0.35);
+      ctx.lineWidth = 0.75;
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+export function ProjectVisualizerSection({
+  flooringProducts,
+  onConfigureProduct,
+}: ProjectVisualizerSectionProps) {
+  const [selectedProductId, setSelectedProductId] = useState<string>(
+    flooringProducts[0]?.id ?? 'calacatta-gold-slab'
+  );
+  const [pattern, setPattern] = useState<PatternId>('bookmatch');
+  const [luster, setLuster] = useState<FinishLuster>('mirror');
+  const [groutTone, setGroutTone] = useState<GroutTone>('warm-grey');
+  const [jointThickness, setJointThickness] = useState<'seamless' | 'architectural'>('seamless');
+
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const activeProduct =
+    flooringProducts.find((p) => p.id === selectedProductId) ?? flooringProducts[0];
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const logicalW = 840;
+    const logicalH = 540;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = logicalW * dpr;
+    canvas.height = logicalH * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const palette =
+      MARBLE_PALETTES[selectedProductId] ?? MARBLE_PALETTES['calacatta-gold-slab'];
+    const groutPx = jointThickness === 'seamless' ? 2 : 4.5;
+
+    ctx.fillStyle = GROUT_COLORS[groutTone];
+    ctx.fillRect(0, 0, logicalW, logicalH);
+
+    if (pattern === 'bookmatch') {
+      const halfW = (logicalW - groutPx) / 2;
+      const halfH = (logicalH - groutPx) / 2;
+      const baseSeed = selectedProductId.length * 197 + 42;
+
+      drawVeinsInClip(ctx, 0, 0, halfW, halfH, palette, baseSeed, false, false);
+      drawVeinsInClip(ctx, halfW + groutPx, 0, halfW, halfH, palette, baseSeed, true, false);
+      drawVeinsInClip(ctx, 0, halfH + groutPx, halfW, halfH, palette, baseSeed, false, true);
+      drawVeinsInClip(
+        ctx,
+        halfW + groutPx,
+        halfH + groutPx,
+        halfW,
+        halfH,
+        palette,
+        baseSeed,
+        true,
+        true
+      );
+    } else if (pattern === 'running-bond') {
+      const cols = 4;
+      const rows = 4;
+      const tileW = (logicalW - groutPx * (cols - 1)) / cols;
+      const tileH = (logicalH - groutPx * (rows - 1)) / rows;
+
+      for (let r = 0; r < rows; r++) {
+        const offset = r % 2 === 1 ? -(tileW / 2) : 0;
+        for (let c = -1; c <= cols; c++) {
+          const x = offset + c * (tileW + groutPx);
+          const y = r * (tileH + groutPx);
+          if (x + tileW < 0 || x > logicalW) continue;
+          const tileSeed = (r + 1) * 97 + (c + 3) * 53 + selectedProductId.length * 31;
+          drawVeinsInClip(ctx, x, y, tileW, tileH, palette, tileSeed, (r + c) % 2 === 0, false);
+        }
+      }
+    } else if (pattern === 'herringbone') {
+      const plankW = 132;
+      const plankH = 44;
+      ctx.save();
+      ctx.translate(logicalW / 2, logicalH / 2);
+      ctx.rotate(-Math.PI / 4);
+      const span = 920;
+
+      let idx = 0;
+      for (let y = -span; y < span; y += plankH + groutPx) {
+        for (let x = -span; x < span; x += plankW + groutPx) {
+          const horizontal = ((Math.round(x / plankW) + Math.round(y / plankH)) & 1) === 0;
+          const seed = idx * 41 + selectedProductId.length * 17;
+          if (horizontal) {
+            drawVeinsInClip(ctx, x, y, plankW, plankH, palette, seed, false, false);
+          } else {
+            drawVeinsInClip(ctx, x, y, plankH, plankW, palette, seed, true, false);
+          }
+          idx++;
+        }
+      }
+      ctx.restore();
+    } else {
+      const pad = palette.borderAccent ? 38 : 0;
+      if (palette.borderAccent) {
+        ctx.fillStyle = palette.borderAccent;
+        ctx.fillRect(0, 0, logicalW, logicalH);
+        ctx.strokeStyle = '#C9A45C';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(pad - 6, pad - 6, logicalW - (pad - 6) * 2, logicalH - (pad - 6) * 2);
+      }
+      const innerW = logicalW - pad * 2;
+      const innerH = logicalH - pad * 2;
+      const cols = 4;
+      const rows = 3;
+      const tileW = (innerW - groutPx * (cols - 1)) / cols;
+      const tileH = (innerH - groutPx * (rows - 1)) / rows;
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const x = pad + c * (tileW + groutPx);
+          const y = pad + r * (tileH + groutPx);
+          const seed = (r + 2) * 113 + (c + 1) * 71 + selectedProductId.length * 19;
+          drawVeinsInClip(ctx, x, y, tileW, tileH, palette, seed, c % 2 === 1, r % 2 === 1);
+        }
+      }
+    }
+
+    if (luster !== 'honed') {
+      const sheen = ctx.createLinearGradient(0, 0, logicalW * 0.85, logicalH);
+      if (luster === 'mirror') {
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.24)');
+        sheen.addColorStop(0.28, 'rgba(255, 255, 255, 0.04)');
+        sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.16)');
+        sheen.addColorStop(0.75, 'rgba(0, 0, 0, 0.06)');
+        sheen.addColorStop(1, 'rgba(255, 255, 255, 0.1)');
+      } else {
+        sheen.addColorStop(0, 'rgba(255, 255, 255, 0.1)');
+        sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.02)');
+        sheen.addColorStop(1, 'rgba(0, 0, 0, 0.04)');
+      }
+      ctx.fillStyle = sheen;
+      ctx.fillRect(0, 0, logicalW, logicalH);
+    }
+  }, [selectedProductId, pattern, luster, groutTone, jointThickness]);
+
+  const handleReset = () => {
+    setSelectedProductId(flooringProducts[0]?.id ?? 'calacatta-gold-slab');
+    setPattern('bookmatch');
+    setLuster('mirror');
+    setGroutTone('warm-grey');
+    setJointThickness('seamless');
+  };
+
+  return (
+    <section id="visualizer" className="py-12 sm:py-16 lg:py-20 bg-[#17181C] border-t border-[#2B2D33]">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-[#2B2D33]">
+          <div className="space-y-2 max-w-xl">
+            <p className="text-xs font-medium tracking-[0.02em] text-[#D4AF67]">
+              Interactive Floor Pattern Simulator
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F2ED] text-balance">
+              Project Visualizer
+            </h2>
+            <p className="text-sm text-[#A3A098] leading-relaxed tracking-[0.01em]">
+              Preview marble veining, layout geometry, grout joints, and surface luster across an
+              8 × 12 ft architectural floor bay before ordering.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center justify-center gap-2 px-3.5 min-h-[44px] sm:min-h-0 py-2 text-xs font-semibold text-[#F4F2ED] bg-[#0E0F12] hover:bg-[#202227] border border-[#2B2D33] rounded-md transition-colors whitespace-nowrap shrink-0 self-start md:self-auto cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-[#D4AF67]" aria-hidden="true" />
+            <span>Reset Preview</span>
+          </button>
+        </div>
+
+        <div className="mt-8 sm:mt-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-stretch">
+          <div className="lg:col-span-7 flex flex-col justify-between gap-4">
+            <div className="relative rounded-lg overflow-hidden border border-[#2B2D33] bg-[#0E0F12]">
+              <canvas
+                ref={canvasRef}
+                className="w-full aspect-[14/9] block"
+                aria-label={`Simulated ${pattern} flooring preview using ${activeProduct?.name ?? 'marble'}`}
+              />
+              <div className="px-4 py-3 bg-[#0E0F12]/95 border-t border-[#2B2D33] flex flex-wrap items-center justify-between gap-2 sm:gap-3 text-xs">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#F4F2ED]">
+                  <span className="font-semibold">{activeProduct?.name}</span>
+                  <span className="text-[#A3A098]" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-[#D4AF67] capitalize">
+                    {pattern.replace('-', ' ')} · {luster}
+                  </span>
+                </div>
+                <span className="font-mono text-[#A3A098] tabular-nums">
+                  Scale: 12 ft × 8 ft bay
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-[#0E0F12] border border-[#2B2D33] rounded-lg p-4 sm:p-6 flex flex-col justify-between gap-6">
+            <div className="space-y-5">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#F4F2ED] pb-3 border-b border-[#2B2D33]">
+                <SlidersHorizontal className="w-4 h-4 text-[#D4AF67]" aria-hidden="true" />
+                <span>Flooring Specification Controls</span>
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-[#F4F2ED] block">
+                  01. Marble Selection
+                </span>
+                <div className="grid grid-cols-1 gap-2">
+                  {flooringProducts.map((product) => {
+                    const active = product.id === activeProduct?.id;
+                    const swatch = MARBLE_PALETTES[product.id]?.base ?? '#F5F3EE';
+                    return (
+                      <button
+                        key={product.id}
+                        type="button"
+                        onClick={() => setSelectedProductId(product.id)}
+                        className={`min-h-[44px] px-3.5 py-2.5 text-left rounded-md border flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202227] border-[#D4AF67] text-[#F4F2ED]'
+                            : 'bg-[#17181C] border-[#2B2D33] text-[#A3A098] hover:border-[#D4AF67]/50'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="w-4 h-4 rounded-sm border border-[#2B2D33] shrink-0"
+                            style={{ backgroundColor: swatch }}
+                            aria-hidden="true"
+                          />
+                          <span className="text-xs font-semibold truncate">{product.name}</span>
+                        </div>
+                        <span className="font-mono text-xs text-[#D4AF67] tabular-nums shrink-0">
+                          {formatINR(product.variants[0].pricePerUnit)}/sq.ft
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-[#F4F2ED] block">
+                  02. Pattern Overlay
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {(
+                    [
+                      { id: 'bookmatch', label: 'Bookmatched Quad' },
+                      { id: 'running-bond', label: 'Running Bond' },
+                      { id: 'herringbone', label: 'Herringbone' },
+                      { id: 'grid-inlay', label: 'Grid & Border' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setPattern(item.id)}
+                      className={`min-h-[44px] sm:min-h-0 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap truncate cursor-pointer ${
+                        pattern === item.id
+                          ? 'bg-[#C9A45C] border-[#C9A45C] text-[#0E0F12]'
+                          : 'bg-[#17181C] border-[#2B2D33] text-[#A3A098] hover:text-[#F4F2ED]'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-[#F4F2ED] block">
+                    03. Surface Finish
+                  </span>
+                  <div className="grid grid-cols-3 sm:grid-cols-1 gap-1.5">
+                    {(
+                      [
+                        { id: 'honed', label: 'Matte Honed', mobileLabel: 'Honed' },
+                        { id: 'satin', label: 'Satin Silk', mobileLabel: 'Satin' },
+                        { id: 'mirror', label: 'Mirror Gloss', mobileLabel: 'Mirror' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setLuster(opt.id)}
+                        className={`min-h-[44px] sm:min-h-0 px-3 py-2 sm:py-1.5 text-center sm:text-left text-xs font-semibold rounded border transition-colors cursor-pointer ${
+                          luster === opt.id
+                            ? 'bg-[#202227] border-[#D4AF67] text-[#F4F2ED]'
+                            : 'bg-[#17181C] border-[#2B2D33] text-[#A3A098] hover:text-[#F4F2ED]'
+                        }`}
+                      >
+                        <span className="sm:hidden">{opt.mobileLabel}</span>
+                        <span className="hidden sm:inline">{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <span className="text-xs font-semibold text-[#F4F2ED] block">
+                    04. Grout &amp; Joint
+                  </span>
+                  <div className="flex gap-1.5">
+                    {(
+                      [
+                        { id: 'ivory', label: 'Ivory' },
+                        { id: 'warm-grey', label: 'Grey' },
+                        { id: 'obsidian', label: 'Dark' },
+                      ] as const
+                    ).map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setGroutTone(g.id)}
+                        className={`flex-1 min-h-[44px] sm:min-h-0 py-1.5 text-xs font-semibold rounded border transition-colors cursor-pointer ${
+                          groutTone === g.id
+                            ? 'bg-[#202227] border-[#D4AF67] text-[#F4F2ED]'
+                            : 'bg-[#17181C] border-[#2B2D33] text-[#A3A098] hover:text-[#F4F2ED]'
+                        }`}
+                      >
+                        {g.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1.5 pt-1">
+                    {(
+                      [
+                        { id: 'seamless', label: '1.5 mm Joint' },
+                        { id: 'architectural', label: '3 mm Joint' },
+                      ] as const
+                    ).map((j) => (
+                      <button
+                        key={j.id}
+                        type="button"
+                        onClick={() => setJointThickness(j.id)}
+                        className={`flex-1 min-h-[44px] sm:min-h-0 py-1.5 text-xs font-semibold rounded border transition-colors cursor-pointer whitespace-nowrap ${
+                          jointThickness === j.id
+                            ? 'bg-[#202227] border-[#D4AF67] text-[#F4F2ED]'
+                            : 'bg-[#17181C] border-[#2B2D33] text-[#A3A098] hover:text-[#F4F2ED]'
+                        }`}
+                      >
+                        {j.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {activeProduct && (
+              <button
+                type="button"
+                onClick={() => onConfigureProduct(activeProduct)}
+                className="w-full min-h-[44px] py-3 px-4 text-xs font-semibold text-[#0E0F12] bg-[#C9A45C] hover:bg-[#E2C27B] rounded-md transition-colors truncate cursor-pointer"
+              >
+                Configure &amp; Order {activeProduct.name}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

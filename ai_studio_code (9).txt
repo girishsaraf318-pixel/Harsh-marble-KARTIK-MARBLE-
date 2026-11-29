@@ -1,0 +1,290 @@
+import { useState } from 'react';
+import { ChevronDown, MessageCircle, Phone, MapPin } from 'lucide-react';
+import type { MaterialCategory } from '../types/stone.ts';
+
+interface AboutContactSectionProps {
+  onSelectCategory: (cat: 'all' | MaterialCategory) => void;
+}
+
+type FaqTopic = 'all' | 'maintenance' | 'shipping';
+
+interface FaqItem {
+  id: string;
+  topic: 'maintenance' | 'shipping';
+  topicLabel: string;
+  question: string;
+  answer: string;
+}
+
+const FAQ_ITEMS: FaqItem[] = [
+  {
+    id: 'faq-daily-cleaning',
+    topic: 'maintenance',
+    topicLabel: 'Stone Maintenance',
+    question: 'How should we clean and maintain polished marble floors daily?',
+    answer:
+      'Sweep or dust-mop daily with a soft microfiber pad to remove abrasive grit, then damp-mop using a pH-neutral stone cleaner diluted in warm water. Never use acidic solutions such as vinegar, lemon, descalers, or bleach—acids react with natural calcium carbonate and dull mirror finishes.',
+  },
+  {
+    id: 'faq-polishing-interval',
+    topic: 'maintenance',
+    topicLabel: 'Stone Maintenance',
+    question: 'How often do marble floors need diamond polishing or re-sealing?',
+    answer:
+      'Apply a breathable penetrating fluoropolymer sealer every 18 to 24 months (or immediately after installation) to guard against oil and tea stains. Full 7-stage planetary diamond honing and crystallization is typically needed only every 3 to 5 years in residential areas, or annually in high-footfall hotel lobbies.',
+  },
+  {
+    id: 'faq-crushed-marble-care',
+    topic: 'maintenance',
+    topicLabel: 'Stone Maintenance',
+    question: 'Do washed crushed marble chips generate dust or discolor outdoors?',
+    answer:
+      'All Harsh Marble & Minerals crushed grades are triple-washed over rotary screens to remove quarry clay and fine silt before bagging. In driveways, courtyards, or cool-roof ballast installations, an annual garden-hose rinse keeps the crystalline white stone bright without yellowing.',
+  },
+  {
+    id: 'faq-packaging-crates',
+    topic: 'shipping',
+    topicLabel: 'Shipping & Freight',
+    question: 'How are marble slabs and crushed stone packaged for long-distance transit?',
+    answer:
+      'Calibrated marble slabs and herringbone parquet are interleaved with protective foam sheets inside fumigated timber crates or steel A-frames to prevent edge chipping. Crushed marble is dispatched in 25 kg heavy-duty woven sacks on shrink-wrapped pallets or 1,000 kg crane-lifted jumbo FIBC totes.',
+  },
+  {
+    id: 'faq-dispatch-freight',
+    topic: 'shipping',
+    topicLabel: 'Shipping & Freight',
+    question: 'What are the dispatch timelines and free freight threshold?',
+    answer:
+      'In-stock Kishangarh marble lots and screened aggregates are inspected, crated, and dispatched within 48 business hours. Material orders totaling ₹25,000 or more qualify for free palletized freight; smaller orders carry a flat ₹1,800 yard dispatch charge.',
+  },
+  {
+    id: 'faq-site-offload-tracking',
+    topic: 'shipping',
+    topicLabel: 'Shipping & Freight',
+    question: 'How do we track shipments and prepare for site offloading?',
+    answer:
+      'Once your order is confirmed, you receive an order reference (such as HMM-1042) to follow Yard Allocation, Crating, and Dispatch in the Track Order tool. For bulk 1-metric-ton totes or full slab crates, ensure a 12-foot approach clearance or crane/forklift access at your delivery gate.',
+  },
+];
+
+export function AboutContactSection({ onSelectCategory }: AboutContactSectionProps) {
+  const [faqTopic, setFaqTopic] = useState<FaqTopic>('all');
+  const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);
+
+  const visibleFaqs =
+    faqTopic === 'all' ? FAQ_ITEMS : FAQ_ITEMS.filter((item) => item.topic === faqTopic);
+
+  const handleToggleFaq = (id: string) => {
+    setOpenFaqId((current) => (current === id ? null : id));
+  };
+
+  return (
+    <section
+      id="about-contact"
+      className="py-12 sm:py-16 lg:py-20 bg-[#17181C] border-t border-[#2B2D33]"
+    >
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-start">
+          <div className="lg:col-span-7 space-y-6">
+            <div className="space-y-3">
+              <p className="text-xs font-medium tracking-[0.02em] text-[#D4AF67]">
+                About Us · Harsh Marble &amp; Minerals | Kartik Marbles
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F2ED] text-balance">
+                Heritage stone craftsmanship from Kishangarh, Rajasthan.
+              </h2>
+              <p className="text-sm leading-relaxed tracking-[0.01em] text-[#A3A098] max-w-[62ch]">
+                Welcome to Harsh Marble &amp; Minerals and Kartik Marbles. We bring beauty,
+                elegance, and enduring structural quality through our curated Italian and Rajasthan
+                marble flooring collections, diamond restoration teams, and precision-graded crushed
+                marble minerals.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <button
+                type="button"
+                onClick={() => onSelectCategory('flooring')}
+                className="p-4 text-left bg-[#0E0F12] border border-[#2B2D33] hover:border-[#D4AF67] rounded-lg transition-colors cursor-pointer"
+              >
+                <p className="font-display text-xl font-semibold text-[#D4AF67]">Luxury Marble</p>
+                <p className="text-xs text-[#A3A098] mt-1">
+                  Bookmatched slabs &amp; rectified flooring lots
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectCategory('crushed')}
+                className="p-4 text-left bg-[#0E0F12] border border-[#2B2D33] hover:border-[#D4AF67] rounded-lg transition-colors cursor-pointer"
+              >
+                <p className="font-display text-xl font-semibold text-[#D4AF67]">Premium Stone</p>
+                <p className="text-xs text-[#A3A098] mt-1">
+                  Washed crushed marble chips, grit &amp; gabion rock
+                </p>
+              </button>
+
+              <a
+                href="#polishing"
+                className="p-4 text-left bg-[#0E0F12] border border-[#2B2D33] hover:border-[#D4AF67] rounded-lg transition-colors block"
+              >
+                <p className="font-display text-xl font-semibold text-[#D4AF67]">
+                  Elegant Interiors
+                </p>
+                <p className="text-xs text-[#A3A098] mt-1">
+                  Mirror-gloss diamond honing &amp; stone crystallization
+                </p>
+              </a>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-[#0E0F12] border border-[#2B2D33] rounded-lg p-5 sm:p-8 space-y-6">
+            <div className="space-y-1.5 border-b border-[#2B2D33] pb-4">
+              <h3 className="font-display text-2xl font-semibold text-[#F4F2ED]">
+                Contact Our Kishangarh Yard
+              </h3>
+              <p className="text-xs text-[#A3A098]">
+                Harsh Marble &amp; Minerals · Kartik Marbles
+              </p>
+            </div>
+
+            <div className="space-y-4 text-sm text-[#F4F2ED]">
+              <div className="flex items-start gap-3">
+                <MapPin className="w-4 h-4 text-[#D4AF67] shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="font-medium">Showroom &amp; Crushing Yard</p>
+                  <p className="text-xs text-[#A3A098] mt-0.5">
+                    Kishangarh, Rajasthan — Marble Mandi Industrial Zone
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <Phone className="w-4 h-4 text-[#D4AF67] shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <p className="font-medium">Direct Trade &amp; Order Desk</p>
+                  <a
+                    href="tel:+918058262213"
+                    className="font-mono text-xs text-[#D4AF67] hover:underline mt-0.5 inline-flex items-center min-h-[36px] sm:min-h-0 tabular-nums"
+                  >
+                    +91 80582 62213
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <a
+              href="https://wa.me/918058262213"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 px-5 py-3 text-xs font-semibold text-[#0E0F12] bg-[#C9A45C] hover:bg-[#E2C27B] rounded-md transition-colors whitespace-nowrap shrink-0"
+            >
+              <MessageCircle className="w-4 h-4" aria-hidden="true" />
+              <span>Contact on WhatsApp</span>
+            </a>
+          </div>
+        </div>
+
+        <div className="mt-14 pt-12 border-t border-[#2B2D33]">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8">
+            <div className="space-y-2 max-w-xl">
+              <p className="text-xs font-medium tracking-[0.02em] text-[#D4AF67]">
+                Frequently Asked Questions
+              </p>
+              <h3 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#F4F2ED] text-balance">
+                Stone Maintenance &amp; Freight Dispatch Guide
+              </h3>
+            </div>
+
+            <div
+              className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-[#0E0F12] rounded-lg border border-[#2B2D33] w-full sm:w-auto"
+              role="tablist"
+              aria-label="FAQ topics"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All Questions', mobileLabel: 'All' },
+                  { id: 'maintenance', label: 'Stone Maintenance', mobileLabel: 'Care' },
+                  { id: 'shipping', label: 'Shipping & Freight', mobileLabel: 'Shipping' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={faqTopic === tab.id}
+                  onClick={() => {
+                    setFaqTopic(tab.id);
+                    const firstMatch =
+                      tab.id === 'all'
+                        ? FAQ_ITEMS[0]
+                        : FAQ_ITEMS.find((item) => item.topic === tab.id);
+                    setOpenFaqId(firstMatch ? firstMatch.id : null);
+                  }}
+                  className={`min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-2 text-xs font-semibold rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-center ${
+                    faqTopic === tab.id
+                      ? 'bg-[#C9A45C] text-[#0E0F12]'
+                      : 'text-[#A3A098] hover:text-[#F4F2ED]'
+                  }`}
+                >
+                  <span className="sm:hidden">{tab.mobileLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="border border-[#2B2D33] rounded-lg bg-[#0E0F12] divide-y divide-[#2B2D33]">
+            {visibleFaqs.map((item, idx) => {
+              const isOpen = openFaqId === item.id;
+              const panelId = `${item.id}-panel`;
+              const buttonId = `${item.id}-button`;
+
+              return (
+                <div key={item.id}>
+                  <button
+                    id={buttonId}
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => handleToggleFaq(item.id)}
+                    className="w-full px-5 sm:px-6 py-4 text-left flex items-center justify-between gap-4 hover:bg-[#17181C]/70 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D4AF67]"
+                  >
+                    <div className="space-y-1 pr-2">
+                      <p className="text-xs text-[#A3A098]">
+                        <span className="font-mono text-[#D4AF67] tabular-nums mr-2">
+                          0{idx + 1}.
+                        </span>
+                        <span>{item.topicLabel}</span>
+                      </p>
+                      <p className="text-sm sm:text-base font-semibold text-[#F4F2ED] leading-snug">
+                        {item.question}
+                      </p>
+                    </div>
+                    <ChevronDown
+                      className={`w-4 h-4 text-[#D4AF67] shrink-0 transition-transform duration-150 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {isOpen && (
+                    <div
+                      id={panelId}
+                      role="region"
+                      aria-labelledby={buttonId}
+                      className="px-5 sm:px-6 pb-5 pt-1 text-xs sm:text-sm text-[#A3A098] leading-relaxed tracking-[0.01em] max-w-[78ch]"
+                    >
+                      {item.answer}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

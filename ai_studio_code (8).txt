@@ -1,0 +1,412 @@
+import { useState, type FormEvent } from 'react';
+import { Check, Sparkles } from 'lucide-react';
+import {
+  POLISHING_FINISHES,
+  POLISHING_SURFACES,
+  computePolishingPricePerSqFt,
+  formatINR,
+} from '../data/catalogData.ts';
+import type { PolishFinishId, QuoteSubmission, SurfaceTypeId } from '../types/stone.ts';
+
+interface PolishingSectionProps {
+  onAddPolishingToBag: (config: {
+    surfaceType: SurfaceTypeId;
+    finishLevel: PolishFinishId;
+    areaSqFt: number;
+  }) => void;
+}
+
+const POLISHING_STAGES = [
+  {
+    step: '01.',
+    title: 'Lippage Leveling & Joint Repair',
+    detail:
+      '50–100 grit metal-bond planetary diamond pads flatten uneven tile edges and fill pinholes with color-matched polyester stone mastic.',
+  },
+  {
+    step: '02.',
+    title: '7-Stage Wet Diamond Honing',
+    detail:
+      'Sequential resin-bond diamond passes from 200 to 1,500 grit remove deep traffic scratches and acid etch marks without airborne dust.',
+  },
+  {
+    step: '03.',
+    title: 'Silicate Crystallization',
+    detail:
+      'Thermal micro-polishing closes calcium carbonate pores, boosting surface hardness and mirror reflection up to 95 gloss units.',
+  },
+  {
+    step: '04.',
+    title: 'Breathable Stone Sealing',
+    detail:
+      'Penetrating fluoropolymer barrier protects floors from oil, tea, and damp intrusion while preserving natural stone breathability.',
+  },
+];
+
+export function PolishingSection({ onAddPolishingToBag }: PolishingSectionProps) {
+  const [surfaceType, setSurfaceType] = useState<SurfaceTypeId>('residential');
+  const [finishLevel, setFinishLevel] = useState<PolishFinishId>('mirror');
+  const [areaSqFt, setAreaSqFt] = useState<number>(650);
+
+  const [mode, setMode] = useState<'instant' | 'inspection'>('instant');
+  const [addedToBag, setAddedToBag] = useState(false);
+
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [city, setCity] = useState('');
+  const [notes, setNotes] = useState('');
+  const [submittingQuote, setSubmittingQuote] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteConfirmation, setQuoteConfirmation] = useState<QuoteSubmission | null>(null);
+
+  const ratePerSqFt = computePolishingPricePerSqFt(surfaceType, finishLevel);
+  const safeArea = Math.max(100, Math.min(50000, areaSqFt || 100));
+  const estimatedTotal = Math.round(ratePerSqFt * safeArea);
+  const crewDays = Math.max(1, Math.ceil(safeArea / 600));
+
+  const handleAddService = () => {
+    onAddPolishingToBag({
+      surfaceType,
+      finishLevel,
+      areaSqFt: safeArea,
+    });
+    setAddedToBag(true);
+    window.setTimeout(() => setAddedToBag(false), 1800);
+  };
+
+  const handleSubmitQuote = async (e: FormEvent) => {
+    e.preventDefault();
+    setQuoteError(null);
+    setSubmittingQuote(true);
+    try {
+      const response = await fetch('/api/quotes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          phone,
+          email,
+          city,
+          surfaceType,
+          finishLevel,
+          areaSqFt: safeArea,
+          notes,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setQuoteError(data.error || 'Could not submit site inspection request.');
+        return;
+      }
+      setQuoteConfirmation(data as QuoteSubmission);
+    } catch {
+      setQuoteError('Network error while submitting request. Please retry.');
+    } finally {
+      setSubmittingQuote(false);
+    }
+  };
+
+  return (
+    <section id="polishing" className="py-12 sm:py-16 lg:py-20 bg-[#0E0F12] border-t border-[#2B2D33]">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 lg:gap-12 items-start">
+          <div className="lg:col-span-6 space-y-8">
+            <div className="space-y-3">
+              <p className="text-xs font-medium tracking-[0.02em] text-[#D4AF67]">
+                Planetary Diamond Restoration
+              </p>
+              <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F2ED] text-balance">
+                Marble Floor Polishing &amp; Surface Crystallization
+              </h2>
+              <p className="text-sm text-[#A3A098] leading-relaxed tracking-[0.01em]">
+                Whether finishing freshly laid Kishangarh marble slabs or restoring dulled hotel
+                and residence floors, our crews run wet planetary diamond machines with slurry
+                vacuum containment.
+              </p>
+            </div>
+
+            <div className="aspect-[16/9] rounded-lg overflow-hidden border border-[#2B2D33] bg-[#17181C]">
+              <img
+                src="/src/assets/images/marble_floor_polishing_1795884136434.jpg"
+                alt="Craftsman operating a planetary diamond floor polishing machine on a marble hall floor"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-2">
+              {POLISHING_STAGES.map((stage) => (
+                <div key={stage.step} className="space-y-1.5 pt-4 border-t border-[#2B2D33]">
+                  <h3 className="text-sm font-semibold text-[#F4F2ED]">
+                    <span className="font-mono text-[#D4AF67] mr-1.5">{stage.step}</span>
+                    {stage.title}
+                  </h3>
+                  <p className="text-xs text-[#A3A098] leading-relaxed">{stage.detail}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 bg-[#17181C] border border-[#2B2D33] rounded-lg p-4 sm:p-8 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#2B2D33]">
+              <div>
+                <h3 className="font-display text-2xl font-semibold text-[#F4F2ED]">
+                  Polishing Estimator &amp; Booking
+                </h3>
+                <p className="text-xs text-[#A3A098] mt-0.5">
+                  Add diamond floor polishing directly to your order or book a site assessment.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto p-1 bg-[#0E0F12] rounded-lg border border-[#2B2D33]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('instant');
+                    setQuoteConfirmation(null);
+                  }}
+                  className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    mode === 'instant'
+                      ? 'bg-[#C9A45C] text-[#0E0F12]'
+                      : 'text-[#A3A098] hover:text-[#F4F2ED]'
+                  }`}
+                >
+                  Instant Order
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode('inspection')}
+                  className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    mode === 'inspection'
+                      ? 'bg-[#C9A45C] text-[#0E0F12]'
+                      : 'text-[#A3A098] hover:text-[#F4F2ED]'
+                  }`}
+                >
+                  Site Inspection
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-[#F4F2ED] block">
+                  01. Select Surface Type
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {POLISHING_SURFACES.map((surface) => {
+                    const active = surface.id === surfaceType;
+                    return (
+                      <button
+                        key={surface.id}
+                        type="button"
+                        onClick={() => setSurfaceType(surface.id)}
+                        className={`p-3 text-left rounded-md border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202227] border-[#D4AF67] text-[#F4F2ED]'
+                            : 'bg-[#0E0F12] border-[#2B2D33] text-[#A3A098] hover:border-[#D4AF67]/50'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-[#F4F2ED]">
+                            {surface.label}
+                          </span>
+                          <span className="font-mono text-xs text-[#D4AF67] tabular-nums">
+                            {formatINR(surface.baseRateSqFt)}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#A3A098] mt-1 line-clamp-2">
+                          {surface.description}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-xs font-semibold text-[#F4F2ED] block">
+                  02. Target Gloss &amp; Finish
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {POLISHING_FINISHES.map((finish) => {
+                    const active = finish.id === finishLevel;
+                    return (
+                      <button
+                        key={finish.id}
+                        type="button"
+                        onClick={() => setFinishLevel(finish.id)}
+                        className={`p-3 text-left rounded-md border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#202227] border-[#D4AF67] text-[#F4F2ED]'
+                            : 'bg-[#0E0F12] border-[#2B2D33] text-[#A3A098] hover:border-[#D4AF67]/50'
+                        }`}
+                      >
+                        <p className="text-xs font-semibold text-[#F4F2ED]">{finish.label}</p>
+                        <p className="font-mono text-[11px] text-[#D4AF67] mt-1 tabular-nums">
+                          {finish.glossUnits}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+                  <label htmlFor="polishing-area-input" className="text-xs font-semibold text-[#F4F2ED]">
+                    03. Surface Area (sq.ft)
+                  </label>
+                  <span className="font-mono text-xs text-[#A3A098] tabular-nums">
+                    Min 100 sq.ft · Est. {crewDays} {crewDays === 1 ? 'day' : 'days'} on site
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <input
+                    type="range"
+                    min={100}
+                    max={5000}
+                    step={50}
+                    value={Math.min(5000, safeArea)}
+                    onChange={(e) => setAreaSqFt(Number(e.target.value))}
+                    aria-label="Polishing area slider"
+                    className="flex-1 min-h-[44px] sm:min-h-0 accent-[#C9A45C] cursor-pointer"
+                  />
+                  <input
+                    id="polishing-area-input"
+                    type="number"
+                    min={100}
+                    max={50000}
+                    step={25}
+                    value={areaSqFt}
+                    onChange={(e) => setAreaSqFt(Math.max(100, Number(e.target.value) || 100))}
+                    className="w-24 sm:w-28 min-h-[44px] sm:min-h-0 px-3 py-2 bg-[#0E0F12] border border-[#2B2D33] rounded-md font-mono text-sm text-[#F4F2ED] tabular-nums text-right focus:outline-none focus:border-[#D4AF67]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 bg-[#0E0F12] border border-[#2B2D33] rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="text-xs text-[#A3A098]">
+                  Estimated Rate:{' '}
+                  <span className="font-mono text-[#F4F2ED] tabular-nums">
+                    {formatINR(ratePerSqFt)} / sq.ft
+                  </span>
+                </p>
+                <p className="font-mono text-2xl font-medium text-[#D4AF67] tabular-nums mt-0.5">
+                  {formatINR(estimatedTotal)}
+                </p>
+              </div>
+
+              {mode === 'instant' && (
+                <button
+                  type="button"
+                  onClick={handleAddService}
+                  className={`w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-3 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    addedToBag
+                      ? 'bg-[#223D32] text-[#F4F2ED]'
+                      : 'bg-[#C9A45C] hover:bg-[#E2C27B] text-[#0E0F12]'
+                  }`}
+                >
+                  {addedToBag ? (
+                    <>
+                      <Check className="w-4 h-4" aria-hidden="true" />
+                      <span>Added to Order Bag</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="w-4 h-4" aria-hidden="true" />
+                      <span>Add Polishing to Order</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+
+            {mode === 'inspection' && (
+              <div className="pt-2 border-t border-[#2B2D33]">
+                {quoteConfirmation ? (
+                  <div className="p-4 bg-[#0E0F12] border border-[#D4AF67]/40 rounded-lg space-y-2">
+                    <p className="text-sm font-semibold text-[#D4AF67]">
+                      Site Inspection Scheduled · {quoteConfirmation.quoteId}
+                    </p>
+                    <p className="text-xs text-[#A3A098]">
+                      Our Harsh Marble &amp; Minerals technician will call{' '}
+                      <span className="font-mono text-[#F4F2ED]">{quoteConfirmation.phone}</span>{' '}
+                      within 4 business hours to confirm your site gloss test in{' '}
+                      {quoteConfirmation.city}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setQuoteConfirmation(null)}
+                      className="text-xs font-semibold text-[#D4AF67] underline underline-offset-4 cursor-pointer"
+                    >
+                      Submit another inquiry
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitQuote} className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input
+                        type="text"
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Full Name or Firm"
+                        className="px-3 py-2 text-sm bg-[#0E0F12] border border-[#2B2D33] rounded-md text-[#F4F2ED] placeholder:text-[#73767E] focus:outline-none focus:border-[#D4AF67]"
+                      />
+                      <input
+                        type="tel"
+                        required
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="Contact Phone"
+                        className="px-3 py-2 text-sm bg-[#0E0F12] border border-[#2B2D33] rounded-md text-[#F4F2ED] placeholder:text-[#73767E] focus:outline-none focus:border-[#D4AF67]"
+                      />
+                      <input
+                        type="email"
+                        required
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="Email Address"
+                        className="px-3 py-2 text-sm bg-[#0E0F12] border border-[#2B2D33] rounded-md text-[#F4F2ED] placeholder:text-[#73767E] focus:outline-none focus:border-[#D4AF67]"
+                      />
+                      <input
+                        type="text"
+                        required
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="Project City / Area"
+                        className="px-3 py-2 text-sm bg-[#0E0F12] border border-[#2B2D33] rounded-md text-[#F4F2ED] placeholder:text-[#73767E] focus:outline-none focus:border-[#D4AF67]"
+                      />
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Describe stone condition (lippage, etching, dull spots, or post-install polish)..."
+                      className="w-full px-3 py-2 text-sm bg-[#0E0F12] border border-[#2B2D33] rounded-md text-[#F4F2ED] placeholder:text-[#73767E] focus:outline-none focus:border-[#D4AF67]"
+                    />
+                    {quoteError && (
+                      <p className="text-xs font-medium text-[#FCA5A5]" role="alert">
+                        {quoteError}
+                      </p>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={submittingQuote}
+                      className="w-full min-h-[44px] py-2.5 px-4 text-xs font-semibold text-[#0E0F12] bg-[#C9A45C] hover:bg-[#E2C27B] disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+                    >
+                      {submittingQuote ? 'Submitting Request...' : 'Request Free On-Site Gloss Assessment'}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

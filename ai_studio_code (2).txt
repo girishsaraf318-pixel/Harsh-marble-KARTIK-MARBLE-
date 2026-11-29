@@ -1,0 +1,284 @@
+import { useEffect, useState } from 'react';
+import {
+  CATALOG_PRODUCTS,
+  POLISHING_FINISHES,
+  POLISHING_SURFACES,
+  computePolishingPricePerSqFt,
+} from './data/catalogData.ts';
+import type {
+  CartItem,
+  CatalogProduct,
+  MaterialCategory,
+  OrderRecord,
+  PolishFinishId,
+  ProductVariant,
+  SurfaceTypeId,
+} from './types/stone.ts';
+import { Header } from './components/Header.tsx';
+import { HeroSection } from './components/HeroSection.tsx';
+import { CatalogSection } from './components/CatalogSection.tsx';
+import { ProjectVisualizerSection } from './components/ProjectVisualizerSection.tsx';
+import { ProductModal } from './components/ProductModal.tsx';
+import { PolishingSection } from './components/PolishingSection.tsx';
+import { AboutContactSection } from './components/AboutContactSection.tsx';
+import { OrderDrawer } from './components/OrderDrawer.tsx';
+import { TrackOrderModal } from './components/TrackOrderModal.tsx';
+import { Footer } from './components/Footer.tsx';
+
+const BAG_STORAGE_KEY = 'harsh_marble_bag_v1';
+const FAVORITES_STORAGE_KEY = 'harsh_marble_favorites_v1';
+
+export default function App() {
+  const [products, setProducts] = useState<CatalogProduct[]>(CATALOG_PRODUCTS);
+  const [activeCategory, setActiveCategory] = useState<'all' | MaterialCategory>('all');
+  const [selectedProduct, setSelectedProduct] = useState<CatalogProduct | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [trackModalOpen, setTrackModalOpen] = useState(false);
+  const [trackOrderId, setTrackOrderId] = useState<string | null>(null);
+
+  const [cartItems, setCartItems] = useState<CartItem[]>(() => {
+    try {
+      const saved = window.localStorage.getItem(BAG_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed as CartItem[];
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+    return [];
+  });
+
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => {
+    try {
+      const saved = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id): id is string => typeof id === 'string');
+        }
+      }
+    } catch {
+      // Ignore malformed storage
+    }
+    return [];
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(cartItems));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cartItems]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favoriteIds));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [favoriteIds]);
+
+  useEffect(() => {
+    fetch('/api/catalog')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && Array.isArray(data.products)) {
+          setProducts(data.products as CatalogProduct[]);
+        }
+      })
+      .catch(() => {
+        // Fallback to bundled catalogData already loaded
+      });
+  }, []);
+
+  const handleBrowseMaterials = (category: 'all' | MaterialCategory) => {
+    setActiveCategory(category);
+    const el = document.getElementById('catalog');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleAddMaterial = (
+    product: CatalogProduct,
+    variant: ProductVariant,
+    quantity: number
+  ) => {
+    const cartKey = `material:${product.id}:${variant.id}`;
+    setCartItems((prev) => {
+      const existing = prev.find((item) => item.cartKey === cartKey);
+      if (existing) {
+        return prev.map((item) =>
+          item.cartKey === cartKey
+            ? { ...item, quantity: item.quantity + quantity }
+            : item
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartKey,
+          kind: 'material',
+          productId: product.id,
+          variantId: variant.id,
+          title: product.name,
+          subtitle: variant.dimensionsOrGrade,
+          unitLabel: variant.unitLabel,
+          unitPrice: variant.pricePerUnit,
+          quantity: Math.max(variant.minQty, quantity),
+          minQty: variant.minQty,
+          stepQty: variant.stepQty,
+        },
+      ];
+    });
+  };
+
+  const handleAddPolishing = (config: {
+    surfaceType: SurfaceTypeId;
+    finishLevel: PolishFinishId;
+    areaSqFt: number;
+  }) => {
+    const surfaceObj = POLISHING_SURFACES.find((s) => s.id === config.surfaceType);
+    const finishObj = POLISHING_FINISHES.find((f) => f.id === config.finishLevel);
+    if (!surfaceObj || !finishObj) return;
+
+    const unitPrice = computePolishingPricePerSqFt(config.surfaceType, config.finishLevel);
+    const cartKey = `polishing:${config.surfaceType}:${config.finishLevel}`;
+
+    setCartItems((prev) => {
+      const existing = prev.find((item) => item.cartKey === cartKey);
+      if (existing) {
+        return prev.map((item) =>
+          item.cartKey === cartKey
+            ? { ...item, quantity: item.quantity + config.areaSqFt }
+            : item
+        );
+      }
+      return [
+        ...prev,
+        {
+          cartKey,
+          kind: 'polishing',
+          productId: `polish-${config.surfaceType}`,
+          variantId: config.finishLevel,
+          title: `Diamond Polishing · ${surfaceObj.label}`,
+          subtitle: `${finishObj.label} (${finishObj.glossUnits})`,
+          unitLabel: 'sq.ft',
+          unitPrice,
+          quantity: Math.max(100, config.areaSqFt),
+          minQty: 100,
+          stepQty: 25,
+          metadata: {
+            surfaceType: config.surfaceType,
+            finishLevel: config.finishLevel,
+            areaSqFt: config.areaSqFt,
+          },
+        },
+      ];
+    });
+  };
+
+  const handleUpdateQty = (cartKey: string, nextQty: number) => {
+    setCartItems((prev) =>
+      prev.map((item) =>
+        item.cartKey === cartKey ? { ...item, quantity: Math.max(item.minQty, nextQty) } : item
+      )
+    );
+  };
+
+  const handleRemoveItem = (cartKey: string) => {
+    setCartItems((prev) => prev.filter((item) => item.cartKey !== cartKey));
+  };
+
+  const handleOrderConfirmed = (order: OrderRecord) => {
+    setTrackOrderId(order.orderId);
+  };
+
+  const handleToggleFavorite = (productId: string) => {
+    setFavoriteIds((prev) =>
+      prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+    );
+  };
+
+  const favoriteProducts = products.filter((product) => favoriteIds.includes(product.id));
+
+  const handleOpenTrackOrder = (specificId?: string) => {
+    if (specificId) {
+      setTrackOrderId(specificId);
+    }
+    setTrackModalOpen(true);
+  };
+
+  return (
+    <>
+      <div className="min-h-dvh flex flex-col bg-[#0E0F12] text-[#F4F2ED] print:hidden">
+        <Header
+          cartCount={cartItems.length}
+          onOpenCart={() => setCartOpen(true)}
+          onOpenTrackOrder={() => handleOpenTrackOrder()}
+          onSelectCategory={handleBrowseMaterials}
+        />
+
+        <main className="flex-1">
+          <HeroSection onBrowseMaterials={handleBrowseMaterials} />
+
+          <CatalogSection
+            products={products}
+            activeCategory={activeCategory}
+            favoriteIds={favoriteIds}
+            onToggleFavorite={handleToggleFavorite}
+            onCategoryChange={setActiveCategory}
+            onSelectProduct={(product) => setSelectedProduct(product)}
+            onQuickAdd={handleAddMaterial}
+          />
+
+          <ProjectVisualizerSection
+            flooringProducts={products.filter((p) => p.category === 'flooring')}
+            onConfigureProduct={(product) => setSelectedProduct(product)}
+          />
+
+          <PolishingSection onAddPolishingToBag={handleAddPolishing} />
+
+          <AboutContactSection onSelectCategory={handleBrowseMaterials} />
+        </main>
+
+        <Footer onOpenTrackOrder={() => handleOpenTrackOrder()} />
+
+        <ProductModal
+          product={selectedProduct}
+          onClose={() => setSelectedProduct(null)}
+          onAddToOrder={handleAddMaterial}
+        />
+
+        <TrackOrderModal
+          isOpen={trackModalOpen}
+          initialOrderId={trackOrderId}
+          onClose={() => setTrackModalOpen(false)}
+        />
+      </div>
+
+      <OrderDrawer
+        isOpen={cartOpen}
+        items={cartItems}
+        favorites={favoriteProducts}
+        onClose={() => setCartOpen(false)}
+        onUpdateQty={handleUpdateQty}
+        onRemoveItem={handleRemoveItem}
+        onClearBag={() => setCartItems([])}
+        onOrderConfirmed={handleOrderConfirmed}
+        onTrackOrder={(id) => handleOpenTrackOrder(id)}
+        onToggleFavorite={handleToggleFavorite}
+        onQuickAddFavorite={(product) => {
+          const defaultVariant = product.variants[0];
+          if (defaultVariant) {
+            handleAddMaterial(product, defaultVariant, defaultVariant.minQty);
+          }
+        }}
+        onConfigureFavorite={(product) => {
+          setCartOpen(false);
+          setSelectedProduct(product);
+        }}
+      />
+    </>
+  );
+}

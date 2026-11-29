@@ -1,0 +1,286 @@
+import { useEffect, useState } from 'react';
+import { Calculator, Minus, Plus, X } from 'lucide-react';
+import { formatINR } from '../data/catalogData.ts';
+import type { CatalogProduct, ProductVariant } from '../types/stone.ts';
+import { MaterialVisual } from './StoneSwatchVisual.tsx';
+
+interface ProductModalProps {
+  product: CatalogProduct | null;
+  onClose: () => void;
+  onAddToOrder: (product: CatalogProduct, variant: ProductVariant, quantity: number) => void;
+}
+
+export function ProductModal({ product, onClose, onAddToOrder }: ProductModalProps) {
+  const [selectedVariantId, setSelectedVariantId] = useState<string>('');
+  const [quantity, setQuantity] = useState<number>(50);
+
+  const [calcLengthFt, setCalcLengthFt] = useState<number>(18);
+  const [calcWidthFt, setCalcWidthFt] = useState<number>(14);
+  const [includeWaste, setIncludeWaste] = useState<boolean>(true);
+  const [depthMm, setDepthMm] = useState<number>(50);
+
+  useEffect(() => {
+    if (!product) return;
+    const first = product.variants[0];
+    setSelectedVariantId(first.id);
+    setQuantity(first.minQty);
+  }, [product]);
+
+  if (!product) return null;
+
+  const variant =
+    product.variants.find((v) => v.id === selectedVariantId) ?? product.variants[0];
+
+  const handleVariantChange = (nextVariant: ProductVariant) => {
+    setSelectedVariantId(nextVariant.id);
+    setQuantity((cur) => Math.max(nextVariant.minQty, cur));
+  };
+
+  const applyCalculatorToQuantity = () => {
+    const safeAreaSqFt = Math.max(1, calcLengthFt * calcWidthFt);
+    if (product.category === 'flooring') {
+      const factor = includeWaste ? 1.1 : 1;
+      const computed = Math.ceil((safeAreaSqFt * factor) / variant.stepQty) * variant.stepQty;
+      setQuantity(Math.max(variant.minQty, computed));
+    } else {
+      const areaSqM = safeAreaSqFt * 0.092903;
+      const depthM = Math.max(10, depthMm) / 1000;
+      const tonsNeeded = areaSqM * depthM * 1.52;
+      if (variant.unitLabel === 'metric ton') {
+        setQuantity(Math.max(variant.minQty, Math.ceil(tonsNeeded)));
+      } else {
+        const bagsNeeded = Math.ceil((tonsNeeded * 1000) / 25);
+        setQuantity(
+          Math.max(variant.minQty, Math.ceil(bagsNeeded / variant.stepQty) * variant.stepQty)
+        );
+      }
+    }
+  };
+
+  const estimatedCalcHint = (() => {
+    const area = Math.max(1, calcLengthFt * calcWidthFt);
+    if (product.category === 'flooring') {
+      const totalSqFt = includeWaste ? Math.ceil(area * 1.1) : Math.ceil(area);
+      return `${totalSqFt} sq.ft ${includeWaste ? '(incl. 10% cut waste)' : '(net area)'}`;
+    }
+    const tons = area * 0.092903 * (Math.max(10, depthMm) / 1000) * 1.52;
+    const bags = Math.ceil((tons * 1000) / 25);
+    return `${tons.toFixed(2)} metric tons (${bags} × 25kg bags)`;
+  })();
+
+  const lineTotal = variant.pricePerUnit * quantity;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="pdp-modal-title"
+    >
+      <div className="bg-[#17181C] border border-[#2B2D33] rounded-t-2xl sm:rounded-lg w-full max-w-4xl max-h-[92dvh] overflow-y-auto shadow-2xl">
+        <div className="sticky top-0 z-10 bg-[#17181C] border-b border-[#2B2D33] px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 sm:gap-4">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#A3A098] min-w-0">
+            <span className="font-mono text-[#D4AF67]">{product.sku}</span>
+            <span aria-hidden="true">·</span>
+            <span>{product.origin}</span>
+            <span aria-hidden="true">·</span>
+            <span>{product.densityOrThickness}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close material configurator"
+            className="w-11 h-11 sm:w-9 sm:h-9 shrink-0 inline-flex items-center justify-center rounded-md text-[#A3A098] hover:text-[#F4F2ED] hover:bg-[#202227] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8">
+          <div className="lg:col-span-5 space-y-4">
+            <div className="aspect-[4/3] rounded-lg overflow-hidden border border-[#2B2D33]">
+              <MaterialVisual product={product} />
+            </div>
+
+            <div className="p-4 bg-[#0E0F12] border border-[#2B2D33] rounded-lg space-y-1.5">
+              <p className="text-xs font-semibold text-[#D4AF67]">Technical Specification</p>
+              <p className="text-xs text-[#A3A098] leading-relaxed">{product.technicalNote}</p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 flex flex-col justify-between gap-6">
+            <div className="space-y-5">
+              <div>
+                <h2
+                  id="pdp-modal-title"
+                  className="font-display text-3xl font-semibold text-[#F4F2ED]"
+                >
+                  {product.name}
+                </h2>
+                <p className="text-sm text-[#A3A098] mt-2 leading-relaxed">{product.summary}</p>
+              </div>
+
+              <div className="space-y-2.5">
+                <p className="text-xs font-semibold text-[#F4F2ED]">
+                  Select Format &amp; Packaging
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  {product.variants.map((v) => {
+                    const active = v.id === variant.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => handleVariantChange(v)}
+                        className={`flex items-center justify-between gap-4 px-4 py-3 text-left rounded-md border transition-colors cursor-pointer ${
+                          active
+                            ? 'border-[#D4AF67] bg-[#202227] text-[#F4F2ED]'
+                            : 'border-[#2B2D33] bg-[#0E0F12] text-[#A3A098] hover:border-[#D4AF67]/50'
+                        }`}
+                      >
+                        <span className="text-xs font-semibold">{v.label}</span>
+                        <span className="font-mono text-xs font-medium text-[#D4AF67] tabular-nums whitespace-nowrap shrink-0">
+                          {formatINR(v.pricePerUnit)} / {v.unitLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-4 bg-[#0E0F12] border border-[#2B2D33] rounded-lg space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#F4F2ED]">
+                    <Calculator className="w-3.5 h-3.5 text-[#D4AF67]" aria-hidden="true" />
+                    {product.category === 'flooring'
+                      ? 'Flooring Area Calculator'
+                      : 'Aggregate Coverage Calculator'}
+                  </span>
+                  <span className="font-mono text-xs text-[#D4AF67] tabular-nums">
+                    {estimatedCalcHint}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <label className="block text-xs text-[#A3A098]">
+                    Length (ft)
+                    <input
+                      type="number"
+                      min={1}
+                      max={1000}
+                      value={calcLengthFt}
+                      onChange={(e) => setCalcLengthFt(Math.max(1, Number(e.target.value) || 1))}
+                      className="mt-1 w-full px-2.5 py-1.5 bg-[#17181C] border border-[#2B2D33] rounded text-sm font-mono text-[#F4F2ED] tabular-nums focus:outline-none focus:border-[#D4AF67]"
+                    />
+                  </label>
+
+                  <label className="block text-xs text-[#A3A098]">
+                    Width (ft)
+                    <input
+                      type="number"
+                      min={1}
+                      max={1000}
+                      value={calcWidthFt}
+                      onChange={(e) => setCalcWidthFt(Math.max(1, Number(e.target.value) || 1))}
+                      className="mt-1 w-full px-2.5 py-1.5 bg-[#17181C] border border-[#2B2D33] rounded text-sm font-mono text-[#F4F2ED] tabular-nums focus:outline-none focus:border-[#D4AF67]"
+                    />
+                  </label>
+
+                  {product.category === 'flooring' ? (
+                    <label className="flex items-center gap-2 text-xs text-[#F4F2ED] pt-5 col-span-2 sm:col-span-1 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeWaste}
+                        onChange={(e) => setIncludeWaste(e.target.checked)}
+                        className="accent-[#C9A45C]"
+                      />
+                      <span>+10% cut waste</span>
+                    </label>
+                  ) : (
+                    <label className="block text-xs text-[#A3A098]">
+                      Layer Depth (mm)
+                      <input
+                        type="number"
+                        min={15}
+                        max={500}
+                        step={5}
+                        value={depthMm}
+                        onChange={(e) => setDepthMm(Math.max(15, Number(e.target.value) || 50))}
+                        className="mt-1 w-full px-2.5 py-1.5 bg-[#17181C] border border-[#2B2D33] rounded text-sm font-mono text-[#F4F2ED] tabular-nums focus:outline-none focus:border-[#D4AF67]"
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={applyCalculatorToQuantity}
+                  className="text-xs font-semibold text-[#D4AF67] hover:text-[#E2C27B] underline underline-offset-4 cursor-pointer"
+                >
+                  Apply calculated quantity to order
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-5 border-t border-[#2B2D33] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center justify-between sm:justify-start gap-3">
+                <div className="inline-flex items-center border border-[#2B2D33] rounded-md bg-[#0E0F12]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuantity((q) => Math.max(variant.minQty, q - variant.stepQty))
+                    }
+                    aria-label="Decrease quantity"
+                    className="w-11 h-11 sm:w-10 sm:h-10 inline-flex items-center justify-center text-[#F4F2ED] hover:bg-[#202227] cursor-pointer"
+                  >
+                    <Minus className="w-3.5 h-3.5" />
+                  </button>
+                  <input
+                    type="number"
+                    min={variant.minQty}
+                    step={variant.stepQty}
+                    value={quantity}
+                    onChange={(e) =>
+                      setQuantity(Math.max(variant.minQty, Number(e.target.value) || variant.minQty))
+                    }
+                    aria-label="Order quantity"
+                    className="w-20 text-center font-mono text-sm font-medium text-[#F4F2ED] bg-transparent tabular-nums focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => q + variant.stepQty)}
+                    aria-label="Increase quantity"
+                    className="w-11 h-11 sm:w-10 sm:h-10 inline-flex items-center justify-center text-[#F4F2ED] hover:bg-[#202227] cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <span className="text-xs text-[#A3A098]">{variant.unitLabel}</span>
+              </div>
+
+              <div className="flex items-center justify-between sm:justify-end gap-4">
+                <div className="sm:text-right">
+                  <p className="text-xs text-[#A3A098]">Line Total</p>
+                  <p className="font-mono text-xl font-medium text-[#D4AF67] tabular-nums">
+                    {formatINR(lineTotal)}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onAddToOrder(product, variant, quantity);
+                    onClose();
+                  }}
+                  className="min-h-[44px] px-5 py-3 text-xs font-semibold text-[#0E0F12] bg-[#C9A45C] hover:bg-[#E2C27B] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Add to Order Bag
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,221 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Check, Search, X } from 'lucide-react';
+import { formatINR } from '../data/catalogData.ts';
+import type { OrderRecord, OrderStage } from '../types/stone.ts';
+
+interface TrackOrderModalProps {
+  isOpen: boolean;
+  initialOrderId?: string | null;
+  onClose: () => void;
+}
+
+const ORDER_STAGES: OrderStage[] = [
+  'Order Received',
+  'Quarry & Yard Allocation',
+  'Quality Inspection & Crating',
+  'Dispatched for Site Delivery',
+];
+
+export function TrackOrderModal({ isOpen, initialOrderId, onClose }: TrackOrderModalProps) {
+  const [queryId, setQueryId] = useState(initialOrderId || 'HMM-1042');
+  const [order, setOrder] = useState<OrderRecord | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const lookupOrder = async (orderIdToFetch: string) => {
+    const trimmed = orderIdToFetch.trim().toUpperCase();
+    if (!trimmed) return;
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const response = await fetch(`/api/orders/${encodeURIComponent(trimmed)}`);
+      const data = await response.json();
+      if (!response.ok) {
+        setOrder(null);
+        setErrorMsg(data.error || 'Order not found.');
+        return;
+      }
+      setOrder(data as OrderRecord);
+    } catch {
+      setErrorMsg('Unable to reach order dispatch system. Please retry.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const target = initialOrderId || 'HMM-1042';
+    setQueryId(target);
+    void lookupOrder(target);
+  }, [isOpen, initialOrderId]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void lookupOrder(queryId);
+  };
+
+  const activeStageIdx = order ? ORDER_STAGES.indexOf(order.status) : -1;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="track-order-title"
+    >
+      <div className="bg-[#17181C] border border-[#2B2D33] rounded-t-2xl sm:rounded-lg w-full max-w-2xl max-h-[92dvh] overflow-y-auto shadow-2xl">
+        <div className="sticky top-0 z-10 bg-[#17181C] px-4 sm:px-6 py-4 border-b border-[#2B2D33] flex items-center justify-between gap-4">
+          <div>
+            <h2 id="track-order-title" className="font-display text-2xl font-semibold text-[#F4F2ED]">
+              Track Material &amp; Service Order
+            </h2>
+            <p className="text-xs text-[#A3A098]">
+              Enter your order reference (e.g. HMM-1042) to inspect yard crating and dispatch status.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close order tracker"
+            className="w-11 h-11 sm:w-9 sm:h-9 shrink-0 inline-flex items-center justify-center rounded-md text-[#A3A098] hover:text-[#F4F2ED] hover:bg-[#202227] cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-4 sm:p-6 space-y-6">
+          <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search
+                className="w-4 h-4 text-[#A3A098] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="text"
+                value={queryId}
+                onChange={(e) => setQueryId(e.target.value.toUpperCase())}
+                placeholder="Order Reference (e.g. HMM-1042)"
+                aria-label="Order reference number"
+                className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2.5 font-mono text-sm bg-[#0E0F12] border border-[#2B2D33] rounded-md text-[#F4F2ED] placeholder:text-[#73767E] focus:outline-none focus:border-[#D4AF67]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="min-h-[44px] sm:min-h-0 px-5 py-2.5 text-xs font-semibold text-[#0E0F12] bg-[#C9A45C] hover:bg-[#E2C27B] disabled:opacity-60 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {loading ? 'Checking...' : 'Check Status'}
+            </button>
+          </form>
+
+          {errorMsg && (
+            <div
+              className="p-4 bg-[#2A1414] border border-[#7F1D1D] rounded-md text-xs text-[#FCA5A5]"
+              role="alert"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          {order && (
+            <div className="space-y-6">
+              <div className="p-4 bg-[#0E0F12] border border-[#2B2D33] rounded-lg grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <p className="text-[#A3A098]">Order Reference</p>
+                  <p className="font-mono text-sm font-medium text-[#D4AF67] mt-0.5 tabular-nums">
+                    {order.orderId}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#A3A098]">Recipient &amp; Site</p>
+                  <p className="font-semibold text-[#F4F2ED] mt-0.5">{order.customer.name}</p>
+                  <p className="text-[#A3A098] truncate">
+                    {order.customer.address}, {order.customer.postalCode}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[#A3A098]">Estimated Arrival</p>
+                  <p className="font-mono text-sm font-medium text-[#F4F2ED] mt-0.5 tabular-nums">
+                    {order.estimatedDelivery}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-xs font-semibold text-[#F4F2ED]">Fulfillment Progress</p>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  {ORDER_STAGES.map((stage, idx) => {
+                    const completed = idx <= activeStageIdx;
+                    const current = idx === activeStageIdx;
+                    return (
+                      <div
+                        key={stage}
+                        className={`p-3 rounded-md border text-xs ${
+                          current
+                            ? 'border-[#D4AF67] bg-[#202227] text-[#F4F2ED]'
+                            : completed
+                              ? 'border-[#D4AF67]/35 bg-[#0E0F12] text-[#F4F2ED]'
+                              : 'border-[#2B2D33] bg-[#0E0F12] text-[#73767E]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="font-mono text-[11px] tabular-nums">0{idx + 1}</span>
+                          {completed && (
+                            <Check className="w-3.5 h-3.5 text-[#D4AF67]" aria-hidden="true" />
+                          )}
+                        </div>
+                        <p className="font-semibold leading-snug">{stage}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="border border-[#2B2D33] rounded-lg divide-y divide-[#2B2D33] bg-[#0E0F12]">
+                <div className="px-4 py-2.5 text-xs font-semibold text-[#D4AF67]">
+                  Ordered Items
+                </div>
+                {order.items.map((line, idx) => (
+                  <div
+                    key={`${line.productId}-${idx}`}
+                    className="px-4 py-3 flex items-center justify-between gap-4 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-[#F4F2ED]">{line.title}</p>
+                      <p className="text-[#A3A098]">
+                        {line.subtitle} · {line.quantity} {line.unitLabel}
+                      </p>
+                    </div>
+                    <span className="font-mono font-medium text-[#D4AF67] tabular-nums">
+                      {formatINR(line.lineTotal)}
+                    </span>
+                  </div>
+                ))}
+                {(order.discountAmount ?? 0) > 0 && (
+                  <div className="px-4 py-2.5 flex items-center justify-between text-xs text-[#D4AF67]">
+                    <span>
+                      {order.discountLabel || 'Bulk Order Discount'} (
+                      {Math.round((order.discountRate ?? 0) * 100)}%)
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      -{formatINR(order.discountAmount ?? 0)}
+                    </span>
+                  </div>
+                )}
+                <div className="px-4 py-3 flex items-center justify-between text-sm font-semibold text-[#F4F2ED]">
+                  <span>Total ({order.paymentMethod.replace('_', ' ')})</span>
+                  <span className="font-mono text-[#D4AF67] tabular-nums">
+                    {formatINR(order.total)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

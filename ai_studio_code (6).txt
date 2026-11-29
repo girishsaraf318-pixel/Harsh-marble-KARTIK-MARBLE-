@@ -1,0 +1,255 @@
+import { useMemo, useState } from 'react';
+import { Calculator, Heart, Plus, Search } from 'lucide-react';
+import { formatINR } from '../data/catalogData.ts';
+import type { CatalogProduct, MaterialCategory, ProductVariant } from '../types/stone.ts';
+import { MaterialVisual } from './StoneSwatchVisual.tsx';
+
+interface CatalogSectionProps {
+  products: CatalogProduct[];
+  activeCategory: 'all' | MaterialCategory;
+  favoriteIds: string[];
+  onToggleFavorite: (productId: string) => void;
+  onCategoryChange: (cat: 'all' | MaterialCategory) => void;
+  onSelectProduct: (product: CatalogProduct) => void;
+  onQuickAdd: (product: CatalogProduct, variant: ProductVariant, quantity: number) => void;
+}
+
+export function CatalogSection({
+  products,
+  activeCategory,
+  favoriteIds,
+  onToggleFavorite,
+  onCategoryChange,
+  onSelectProduct,
+  onQuickAdd,
+}: CatalogSectionProps) {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [recentlyAddedId, setRecentlyAddedId] = useState<string | null>(null);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return products.filter((item) => {
+      const matchesCategory = activeCategory === 'all' || item.category === activeCategory;
+      if (!matchesCategory) return false;
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.origin.toLowerCase().includes(q) ||
+        item.finishOrGrade.toLowerCase().includes(q) ||
+        item.summary.toLowerCase().includes(q) ||
+        item.sku.toLowerCase().includes(q)
+      );
+    });
+  }, [products, activeCategory, searchQuery]);
+
+  const handleQuickAddClick = (product: CatalogProduct) => {
+    const defaultVariant = product.variants[0];
+    if (!defaultVariant) return;
+    onQuickAdd(product, defaultVariant, defaultVariant.minQty);
+    setRecentlyAddedId(product.id);
+    window.setTimeout(() => {
+      setRecentlyAddedId((cur) => (cur === product.id ? null : cur));
+    }, 1500);
+  };
+
+  return (
+    <section id="catalog" className="py-12 sm:py-16 lg:py-20 bg-[#121317]">
+      <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8 border-b border-[#2B2D33]">
+          <div className="space-y-2 max-w-xl">
+            <p className="text-xs font-medium tracking-[0.02em] text-[#D4AF67]">
+              Direct Yard Inventory · Online Ordering
+            </p>
+            <h2 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F2ED] text-balance">
+              Marble Flooring &amp; Crushed Stone Catalog
+            </h2>
+            <p className="text-sm text-[#A3A098] leading-relaxed tracking-[0.01em]">
+              Select calibrated slabs, herringbone parquet, or washed crushed marble aggregates.
+              Click any material to configure formats and calculate exact project quantities.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div
+              className="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 bg-[#17181C] rounded-lg border border-[#2B2D33] w-full sm:w-auto"
+              role="tablist"
+              aria-label="Material categories"
+            >
+              {(
+                [
+                  { id: 'all', label: 'All Materials', mobileLabel: 'All' },
+                  { id: 'flooring', label: 'Marble Flooring', mobileLabel: 'Flooring' },
+                  { id: 'crushed', label: 'Crushed Marble', mobileLabel: 'Crushed' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeCategory === tab.id}
+                  onClick={() => onCategoryChange(tab.id)}
+                  className={`min-h-[40px] sm:min-h-0 px-2.5 sm:px-3.5 py-2 text-xs font-semibold rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer flex items-center justify-center ${
+                    activeCategory === tab.id
+                      ? 'bg-[#C9A45C] text-[#0E0F12]'
+                      : 'text-[#A3A098] hover:text-[#F4F2ED]'
+                  }`}
+                >
+                  <span className="sm:hidden">{tab.mobileLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="relative">
+              <Search
+                className="w-4 h-4 text-[#A3A098] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search marble or mm grade..."
+                aria-label="Search marble or crushed stone"
+                className="w-full sm:w-60 min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2 text-sm bg-[#17181C] border border-[#2B2D33] rounded-lg text-[#F4F2ED] placeholder:text-[#73767E] focus:outline-none focus:border-[#D4AF67]"
+              />
+            </div>
+          </div>
+        </div>
+
+        {filteredProducts.length === 0 ? (
+          <div className="py-16 text-center space-y-3 border-b border-[#2B2D33]">
+            <p className="font-display text-2xl text-[#F4F2ED]">
+              No matching stone lots found
+            </p>
+            <p className="text-sm text-[#A3A098]">
+              Adjust your category filter or search term to view available slabs and aggregates.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                onCategoryChange('all');
+              }}
+              className="px-4 py-2 text-xs font-semibold text-[#0E0F12] bg-[#C9A45C] rounded-md hover:bg-[#E2C27B] transition-colors cursor-pointer"
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="mt-8 sm:mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-7">
+            {filteredProducts.map((product) => {
+              const baseVariant = product.variants[0];
+              const isAdded = recentlyAddedId === product.id;
+              const isFavorited = favoriteIds.includes(product.id);
+
+              return (
+                <article
+                  key={product.id}
+                  className="group bg-[#17181C] border border-[#2B2D33] rounded-lg overflow-hidden flex flex-col transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:border-[#D4AF67]/50"
+                >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => onSelectProduct(product)}
+                      className="w-full h-full text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#D4AF67]"
+                      aria-label={`Configure and calculate ${product.name}`}
+                    >
+                      <MaterialVisual product={product} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onToggleFavorite(product.id)}
+                      aria-pressed={isFavorited}
+                      aria-label={
+                        isFavorited
+                          ? `Remove ${product.name} from favorites`
+                          : `Save ${product.name} to favorites`
+                      }
+                      className={`absolute top-3 right-3 w-11 h-11 sm:w-10 sm:h-10 inline-flex items-center justify-center rounded-md border backdrop-blur-xs transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF67] ${
+                        isFavorited
+                          ? 'bg-[#0E0F12]/90 border-[#D4AF67] text-[#D4AF67]'
+                          : 'bg-[#0E0F12]/75 border-[#2B2D33] text-[#F4F2ED] hover:border-[#D4AF67] hover:text-[#D4AF67]'
+                      }`}
+                    >
+                      <Heart
+                        className="w-4 h-4"
+                        fill={isFavorited ? 'currentColor' : 'none'}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs text-[#A3A098] truncate">
+                        <span>{product.origin}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[#D4AF67]">{product.availability}</span>
+                      </div>
+
+                      <h3 className="font-display text-xl font-semibold text-[#F4F2ED] leading-snug">
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(product)}
+                          className="text-left hover:text-[#D4AF67] transition-colors cursor-pointer"
+                        >
+                          {product.name}
+                        </button>
+                      </h3>
+
+                      <p className="text-xs text-[#A3A098] leading-relaxed line-clamp-2 tracking-[0.01em]">
+                        {product.summary}
+                      </p>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#2B2D33] space-y-3">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <div>
+                          <span className="font-mono text-base font-medium text-[#D4AF67] tabular-nums">
+                            {formatINR(baseVariant.pricePerUnit)}
+                          </span>
+                          <span className="text-xs text-[#A3A098] ml-1">
+                            / {baseVariant.unitLabel}
+                          </span>
+                        </div>
+                        <span className="font-mono text-xs text-[#A3A098] tabular-nums">
+                          Min {baseVariant.minQty} {baseVariant.unitLabel}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => onSelectProduct(product)}
+                          className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-h-[44px] sm:min-h-0 py-2.5 text-xs font-semibold text-[#F4F2ED] bg-[#202227] hover:bg-[#2B2D33] rounded-md transition-colors whitespace-nowrap min-w-0 cursor-pointer"
+                        >
+                          <Calculator className="w-3.5 h-3.5 text-[#D4AF67] shrink-0" aria-hidden="true" />
+                          <span className="truncate">Calculate &amp; Size</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAddClick(product)}
+                          className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 min-h-[44px] sm:min-h-0 py-2.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap min-w-0 cursor-pointer ${
+                            isAdded
+                              ? 'bg-[#223D32] text-[#F4F2ED]'
+                              : 'bg-[#C9A45C] hover:bg-[#E2C27B] text-[#0E0F12]'
+                          }`}
+                        >
+                          <Plus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">{isAdded ? 'Added to Bag' : 'Add Minimum'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
